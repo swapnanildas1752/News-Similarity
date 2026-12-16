@@ -1,42 +1,57 @@
+"""Build the news index once and rank only the current query."""
+from functools import lru_cache
+from pathlib import Path
+
+import numpy as np
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics.pairwise import cosine_similarity
-from utils import clean_text
 
-df = pd.read_csv("/Users/swapnanildas/downloads/similarity/newsdatasets.csv")
+if __package__:
+    from .utils import clean_text, lemmatize_text
+else:
+    from utils import clean_text, lemmatize_text
 
-df['text'] = df['headline'].fillna('') + ' ' + df['short_description'].fillna('')
-
-df['clean_text'] = df['text'].apply(clean_text)
-
-
-vectorizer = TfidfVectorizer(stop_words='english', max_features=5000)
-tfidf_matrix = vectorizer.fit_transform(df['clean_text'])
-
-print("TF-IDF matrix created. Shape:", tfidf_matrix.shape)
+DATASET = Path(__file__).resolve().parents[1] / "dataset" / "newsdatasets.csv"
 
 
-cosine_sim = cosine_similarity(tfidf_matrix)
+class NewsIndex:
+    def __init__(self, path=DATASET, *, lemmatize=False):
+        self.articles = pd.read_csv(
+            path, usecols=["headline", "short_description"], dtype=str,
+            keep_default_na=False,
+        )
+        text = self.articles["headline"] + " " + self.articles["short_description"]
+        self.vectorizer = TfidfVectorizer(
+            max_features=5000, stop_words="english", dtype=np.float32,
+            preprocessor=lemmatize_text if lemmatize else clean_text,
+        )
+        self.matrix = self.vectorizer.fit_transform(text)
 
-N = 10
-sample_cosine = cosine_sim[:N, :N]
-labels = df['headline'].iloc[:N].apply(lambda x: x[:50] + '...' if len(x) > 50 else x)
-sample_df = pd.DataFrame(sample_cosine, index=labels, columns=labels)
+    def search(self, query, top_n=10):
+        if top_n <= 0 or not query.strip():
+            return []
+        vector = self.vectorizer.transform([query])
+        if vector.nnz == 0:
+            return []
+        # Both operands are L2-normalized. Only matching articles get a score.
+        scores = (vector @ self.matrix.T).tocsr()
+        order = np.lexsort((scores.indices, -scores.data))[:top_n]
+        results = []
+        for k in order:
+            row = self.articles.iloc[scores.indices[k]]
+            results.append({
+                "similarity": round(float(scores.data[k]), 3),
+                "headline": row["headline"],
+                "description": row["short_description"],
+            })
+        return results
 
-print("Cosine Similarity Matrix (Top 10 articles):")
-print(sample_df.round(3))
+
+@lru_cache(maxsize=1)
+def _default_index():
+    return NewsIndex()
+
 
 def find_similar_articles(input_text, top_n=10):
-    input_clean = clean_text(input_text)
-    input_vec = vectorizer.transform([input_clean])
-    sim_scores = cosine_similarity(input_vec, tfidf_matrix).flatten()
-    top_indices = sim_scores.argsort()[::-1][:top_n]
-    
-    results = []
-    for idx in top_indices:
-        results.append({
-            "similarity": round(sim_scores[idx], 3),
-            "headline": df.iloc[idx]['headline'],
-            "description": df.iloc[idx]['short_description']
-        })
-    return results
+    """Keep the original Python interface without reading the CSV at import."""
+    return _default_index().search(input_text, top_n)

@@ -1,22 +1,28 @@
+"""Text preparation shared by documents and queries."""
 import re
-import nltk
-from nltk.corpus import stopwords
-from nltk.stem import WordNetLemmatizer
+from functools import lru_cache
 
-# Download stopwords and WordNet data once
-nltk.download('stopwords')
-nltk.download('wordnet')
+from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
 
-
-stop_words = set(stopwords.words('english'))
-lemmatizer = WordNetLemmatizer()
 
 def clean_text(text):
-    text = text.lower()
-    text = re.sub(r'[^a-z\s]', '', text)  # Remove punctuation and digits
-    words = text.split()
-    
-    # Remove stopwords and lemmatize each word
-    cleaned_words = [lemmatizer.lemmatize(word) for word in words if word not in stop_words]
-    
-    return ' '.join(cleaned_words)
+    return re.sub(r"[^a-z]+", " ", text.lower()).strip()
+
+
+@lru_cache(maxsize=1)
+def _wordnet():
+    try:
+        from nltk.stem import WordNetLemmatizer
+        lemma = WordNetLemmatizer()
+        lemma.lemmatize("articles")
+    except (ImportError, LookupError) as exc:
+        raise ValueError(
+            "For --lemmatize install nltk and run 'python -m nltk.downloader wordnet'."
+        ) from exc
+    return lemma
+
+
+def lemmatize_text(text):
+    lemma = _wordnet()
+    return " ".join(lemma.lemmatize(word) for word in clean_text(text).split()
+                    if word not in ENGLISH_STOP_WORDS)
