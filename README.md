@@ -2,6 +2,20 @@
 
 Enter a headline or a short description to find related stories in a collection of 50,000 news articles. For example, a search for `space station` brings up a story about making a sandwich in orbit.
 
+## Sample output
+
+![Actual results for space station. A headline about a PB&J sandwich in space ranks first at 0.789, followed by a space record at 0.722 and a crew supplies story at 0.713.](demo/space-station.png)
+
+```bash
+python codes/tfidf.py "space station" --top 3
+```
+
+| Rank | Headline | Cosine similarity |
+| ---: | --- | ---: |
+| 1 | Astronaut Demonstrates How He Makes A PB&J Sandwich In Space | 0.789 |
+| 2 | Astronaut Peggy Whitson Just Smashed Another Space Record | 0.722 |
+| 3 | Skittles And Manchego Blast Off To Satisfy Space Station Crew Cravings | 0.713 |
+
 ## Try it
 
 From the repository root, use Python 3.11 or later.
