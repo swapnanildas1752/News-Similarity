@@ -23,6 +23,7 @@ class NewsIndex:
         text = self.articles["headline"] + " " + self.articles["short_description"]
         self.vectorizer = TfidfVectorizer(
             max_features=5000, stop_words="english", dtype=np.float32,
+            token_pattern=r"(?u)\b(?:[a-z0-9]{2,}|[0-9])\b",
             preprocessor=lemmatize_text if lemmatize else clean_text,
         )
         self.matrix = self.vectorizer.fit_transform(text)

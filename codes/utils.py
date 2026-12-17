@@ -2,11 +2,12 @@
 import re
 from functools import lru_cache
 
-from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
+from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS, strip_accents_unicode
 
 
 def clean_text(text):
-    return re.sub(r"[^a-z]+", " ", text.lower()).strip()
+    folded = strip_accents_unicode(text.casefold())
+    return re.sub(r"[^a-z0-9]+", " ", folded).strip()
 
 
 @lru_cache(maxsize=1)
